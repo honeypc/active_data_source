@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ruby:
+    name: "Ruby ${{ matrix.ruby }} / Rails ${{ matrix.rails }}"
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby:  ["3.2", "3.3", "3.4"]
+        rails: ["7.1", "8.0"]
+        exclude:
+          # Rails 8.0 requires Ruby >= 3.2 — already satisfied
+          - ruby: "3.1"
+            rails: "8.0"
+
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/Gemfile
+      RAILS_VERSION: ${{ matrix.rails }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby ${{ matrix.ruby }}
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+
+      - name: Run RuboCop
+        run: bundle exec rubocop --parallel
+
+      - name: Run RSpec with coverage
+        run: bundle exec rspec --format progress
+        env:
+          COVERAGE: true
+
+      - name: Upload coverage
+        if: matrix.ruby == '3.3' && matrix.rails == '8.0'
+        uses: codecov/codecov-action@v4
+        with:
+          files: coverage/.resultset.json
+          fail_ci_if_error: false
+
+  typescript:
+    name: TypeScript Client
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: ts-client/package.json
+
+      - name: Install dependencies
+        working-directory: ts-client
+        run: npm install
+
+      - name: Type check
+        working-directory: ts-client
+        run: npm run typecheck
+
+      - name: Build
+        working-directory: ts-client
+        run: npm run build

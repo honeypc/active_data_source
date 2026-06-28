@@ -1,0 +1,89 @@
+AllCops:
+  NewCops: enable
+  TargetRubyVersion: 3.2
+  Exclude:
+    - "spec/dummy/**/*"
+    - "vendor/**/*"
+    - "ts-client/**/*"
+    - "bin/**/*"
+
+# Style
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/FrozenStringLiteralComment:
+  Enabled: true
+
+Style/Documentation:
+  Enabled: false
+
+Style/ClassAndModuleChildren:
+  EnforcedStyle: nested
+
+# Layout
+Layout/LineLength:
+  Max: 120
+  AllowedPatterns:
+    - "^# "
+    - "spec\\.add"
+
+Layout/MultilineMethodCallIndentation:
+  EnforcedStyle: indented
+
+# Metrics
+Metrics/MethodLength:
+  Max: 25
+
+Metrics/ClassLength:
+  Max: 200
+
+Metrics/ModuleLength:
+  Max: 200
+
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*"
+    - "**/*.gemspec"
+
+Metrics/AbcSize:
+  Max: 25
+
+# Rails
+Rails:
+  Enabled: true
+
+Rails/Output:
+  Enabled: true
+
+Rails/HasManyOrHasOneDependent:
+  Enabled: false
+
+# RSpec
+RSpec:
+  Enabled: true
+
+RSpec/ExampleLength:
+  Max: 20
+
+RSpec/MultipleExpectations:
+  Max: 5
+
+RSpec/NestedGroups:
+  Max: 5
+
+RSpec/ContextWording:
+  Prefixes:
+    - "when"
+    - "with"
+    - "without"
+    - "and"
+    - "given"
+
+# Performance
+Performance:
+  Enabled: true
+
+require:
+  - rubocop-rails
+  - rubocop-rspec
+  - rubocop-performance

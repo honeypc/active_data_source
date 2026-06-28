@@ -1,0 +1,204 @@
+module ActiveDataSource
+  VERSION: String
+
+  def self.configuration: -> Configuration
+  def self.configured?: -> bool
+  def self.configure: { (Configuration) -> void } -> void
+  def self.reset!: -> void
+  def self.load_adapter: (Symbol type, Symbol name) -> Module
+
+  class Configuration
+    PAGINATION_ADAPTERS: Array[Symbol]
+    SEARCH_ADAPTERS: Array[Symbol]
+    AUTHORIZATION_ADAPTERS: Array[Symbol]
+    SERIALIZER_ADAPTERS: Array[Symbol]
+    TENANCY_ADAPTERS: Array[Symbol]
+    RESPONSE_FORMATS: Array[Symbol]
+
+    attr_accessor pagination: Symbol
+    attr_accessor search: Symbol
+    attr_accessor authorization: Symbol
+    attr_accessor serializer: Symbol
+    attr_accessor multi_tenancy: Symbol
+    attr_accessor response_format: Symbol
+    attr_accessor default_page_size: Integer
+    attr_accessor maximum_page_size: Integer
+    attr_accessor default_sort_direction: Symbol
+    attr_accessor include_root: bool
+    attr_accessor camelize_keys: bool
+    attr_accessor rescue_from_forbidden: bool
+    attr_accessor rescue_from_not_found: bool
+    attr_accessor current_user_method: Symbol
+    attr_accessor current_tenant_method: Symbol
+    attr_accessor logger: untyped
+
+    def validate!: -> self
+    def freeze_and_validate!: -> self
+  end
+
+  class Resource
+    def self.model: (?Class klass) -> Class
+    def self.searchable: (*Symbol fields) -> void
+    def self.sortable: (*Symbol fields) -> void
+    def self.default_sort: (Symbol field, ?direction: Symbol) -> void
+    def self.filterable: (*Symbol fields, ?operators: Array[Symbol]?, ?scope: untyped?) -> void
+    def self.allowed_filters: (*Symbol fields) -> void
+    def self.includable: (*Symbol associations) -> void
+    def self.allowed_includes: (*Symbol associations) -> void
+    def self.default_includes: (*Symbol associations) -> void
+    def self.field: (Symbol name, **untyped opts) ?{ () -> void } -> void
+    def self.computed_field: (Symbol name, ?Proc? proc) ?{ (untyped) -> untyped } -> void
+    def self.allowed_fields: (*Symbol field_names) -> void
+    def self.serializer: (?Class klass) -> (Class | nil)
+    def self.policy: (?Class klass) -> (Class | nil)
+    def self.skip_authorization!: -> void
+    def self.skip_authorization?: -> bool
+    def self.default_page_size: (?Integer? size) -> (Integer | nil)
+    def self.maximum_page_size: (?Integer? size) -> (Integer | nil)
+    def self.exportable: (?bool value) -> void
+    def self.importable: (?bool value) -> void
+    def self.cacheable: (?untyped ttl) -> void
+    def self.broadcastable: (?channel: String?) -> void
+    def self.readonly: (?bool value) -> void
+    def self.readonly?: -> bool
+    def self.broadcastable?: -> bool
+    def self.cacheable?: -> bool
+    def self.allowed_groups: (*Symbol fields) -> void
+    def self.allowed_aggregates: (*untyped aggs) -> void
+    def self.build_context: (untyped params, ?user: untyped?, ?tenant: untyped?) -> Query::Context
+    def self.execute: (Query::Context context) -> Query::Pipeline::Result
+    def self.schema: -> Hash[Symbol, untyped]
+    def self.resource_name: -> String
+    def self.filter_allowed?: (Symbol field) -> bool
+    def self.sort_allowed?: (Symbol field) -> bool
+    def self.include_allowed?: (Symbol association) -> bool
+    def self.field_allowed?: (Symbol field) -> bool
+    def self.searchable?: -> bool
+    def self.effective_page_size: -> Integer
+    def self.effective_maximum_page_size: -> Integer
+  end
+
+  module Query
+    class FilterNode
+      attr_reader field: String
+      attr_reader operator: Symbol
+      attr_reader value: untyped
+      attr_reader path: Array[String]
+      def full_field: -> String
+      def nested?: -> bool
+    end
+
+    class SortNode
+      attr_reader field: String
+      attr_reader direction: Symbol
+      def ascending?: -> bool
+      def descending?: -> bool
+    end
+
+    class SearchNode
+      attr_reader term: String
+      attr_reader fields: Array[String]
+    end
+
+    class IncludeNode
+      attr_reader associations: Array[String]
+    end
+
+    class FieldNode
+      attr_reader fields: Array[String]
+    end
+
+    class PaginationNode
+      attr_reader page: Integer
+      attr_reader per_page: Integer
+      attr_reader cursor: String?
+      attr_reader strategy: Symbol
+      def offset: -> Integer
+      def offset_strategy?: -> bool
+      def cursor_strategy?: -> bool
+    end
+
+    class Context
+      attr_reader filters: Array[FilterNode]
+      attr_reader sorts: Array[SortNode]
+      attr_reader search: SearchNode?
+      attr_reader includes: IncludeNode?
+      attr_reader fields: FieldNode?
+      attr_reader groups: GroupNode?
+      attr_reader aggregates: Array[AggregateNode]
+      attr_reader pagination: PaginationNode
+      attr_reader user: untyped
+      attr_reader tenant: untyped
+      attr_reader resource: singleton(Resource)
+      attr_reader raw_params: Hash[String, untyped]
+      def filtered?: -> bool
+      def searching?: -> bool
+      def sorted?: -> bool
+      def including?: -> bool
+      def fields_selected?: -> bool
+      def grouped?: -> bool
+      def aggregating?: -> bool
+    end
+
+    class Builder
+      def initialize: (singleton(Resource) resource) -> void
+      def build: (untyped params, ?user: untyped?, ?tenant: untyped?) -> Context
+    end
+
+    class Pipeline
+      class Result
+        attr_reader records: untyped
+        attr_reader meta: Hash[Symbol, untyped]
+        attr_reader aggregates: Hash[String, untyped]
+        attr_reader context: Context
+      end
+
+      def initialize: (singleton(Resource) resource, Context context) -> void
+      def call: -> Result
+    end
+
+    module Operators
+      def self.resolve: (String | Symbol raw) -> Symbol
+      def self.valueless?: (Symbol operator) -> bool
+      def self.relative_date?: (Symbol operator) -> bool
+      def self.date_range_for: (Symbol operator) -> Range[Date]?
+      def self.all: -> Array[Symbol]
+    end
+  end
+
+  module Errors
+    class Base < StandardError
+      attr_reader resource: singleton(Resource)?
+      attr_reader action: Symbol?
+      attr_reader field: Symbol?
+      attr_reader code: String
+      def initialize: (?String? message, ?resource: singleton(Resource)?, ?action: Symbol?, ?field: Symbol?, ?code: String?) -> void
+      def to_h: -> Hash[Symbol, untyped]
+    end
+
+    class Validation < Base
+      attr_reader model_errors: untyped
+      def initialize: (untyped record, ?resource: singleton(Resource)?, ?action: Symbol?) -> void
+      def error_details: -> Array[Hash[Symbol, untyped]]
+    end
+
+    class Authorization < Base
+      def initialize: (?String message, ?resource: singleton(Resource)?, ?action: Symbol?) -> void
+      def http_status: -> Integer
+    end
+  end
+
+  module Controller
+    def self.included: (Module base) -> void
+    def index: -> void
+    def show: -> void
+    def create: -> void
+    def update: -> void
+    def destroy: -> void
+    def bulk_update: -> void
+    def bulk_delete: -> void
+    def export: -> void
+    def schema: -> void
+    def statistics: -> void
+  end
+end
